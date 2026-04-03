@@ -3,20 +3,26 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Hifz Tracker API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: ayahs
+    description: Ayah memorization tracking
+  - name: sessions
+    description: Review sessions
+  - name: dashboard
+    description: Dashboard and stats
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +30,192 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /ayahs:
+    get:
+      operationId: listAyahs
+      tags: [ayahs]
+      summary: List all tracked ayahs for the user
+      responses:
+        "200":
+          description: List of ayahs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ayah"
+    post:
+      operationId: createAyah
+      tags: [ayahs]
+      summary: Add an ayah or range to track
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAyahBody"
+      responses:
+        "201":
+          description: Created ayah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ayah"
+
+  /ayahs/{id}:
+    get:
+      operationId: getAyah
+      tags: [ayahs]
+      summary: Get a single ayah
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Ayah record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ayah"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateAyah
+      tags: [ayahs]
+      summary: Update ayah status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAyahBody"
+      responses:
+        "200":
+          description: Updated ayah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ayah"
+    delete:
+      operationId: deleteAyah
+      tags: [ayahs]
+      summary: Remove an ayah from tracking
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /ayahs/bulk:
+    post:
+      operationId: bulkCreateAyahs
+      tags: [ayahs]
+      summary: Bulk add a range of ayahs (surah + start-end ayah numbers)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BulkCreateAyahsBody"
+      responses:
+        "201":
+          description: Created ayahs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ayah"
+
+  /review/due:
+    get:
+      operationId: getDueReviews
+      tags: [sessions]
+      summary: Get ayahs due for review today (spaced repetition)
+      responses:
+        "200":
+          description: Ayahs due for review
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Ayah"
+
+  /review/record:
+    post:
+      operationId: recordReview
+      tags: [sessions]
+      summary: Record a review result for an ayah (updates next review date)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordReviewBody"
+      responses:
+        "200":
+          description: Updated ayah with new review schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ayah"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get overall progress summary
+      responses:
+        "200":
+          description: Progress summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/weak-areas:
+    get:
+      operationId: getWeakAreas
+      tags: [dashboard]
+      summary: Get ayahs most frequently marked as needs-review
+      responses:
+        "200":
+          description: Weak ayahs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WeakAyah"
+
+  /dashboard/streak:
+    get:
+      operationId: getStreak
+      tags: [dashboard]
+      summary: Get current review streak
+      responses:
+        "200":
+          description: Streak data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StreakData"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +226,162 @@ components:
       required:
         - status
 
+    AyahStatus:
+      type: string
+      enum: [not_started, memorizing, memorized, needs_review]
+
+    Ayah:
+      type: object
+      properties:
+        id:
+          type: integer
+        surahNumber:
+          type: integer
+        surahName:
+          type: string
+        ayahNumber:
+          type: integer
+        status:
+          $ref: "#/components/schemas/AyahStatus"
+        reviewCount:
+          type: integer
+        needsReviewCount:
+          type: integer
+        nextReviewAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastReviewedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - surahNumber
+        - surahName
+        - ayahNumber
+        - status
+        - reviewCount
+        - needsReviewCount
+        - createdAt
+
+    CreateAyahBody:
+      type: object
+      properties:
+        surahNumber:
+          type: integer
+        surahName:
+          type: string
+        ayahNumber:
+          type: integer
+        status:
+          $ref: "#/components/schemas/AyahStatus"
+      required:
+        - surahNumber
+        - surahName
+        - ayahNumber
+
+    UpdateAyahBody:
+      type: object
+      properties:
+        status:
+          $ref: "#/components/schemas/AyahStatus"
+
+    BulkCreateAyahsBody:
+      type: object
+      properties:
+        surahNumber:
+          type: integer
+        surahName:
+          type: string
+        startAyah:
+          type: integer
+        endAyah:
+          type: integer
+      required:
+        - surahNumber
+        - surahName
+        - startAyah
+        - endAyah
+
+    RecordReviewBody:
+      type: object
+      properties:
+        ayahId:
+          type: integer
+        result:
+          type: string
+          enum: [good, hard, forgot]
+      required:
+        - ayahId
+        - result
+
+    DashboardSummary:
+      type: object
+      properties:
+        totalTracked:
+          type: integer
+        totalMemorized:
+          type: integer
+        totalMemorizing:
+          type: integer
+        totalNeedsReview:
+          type: integer
+        totalNotStarted:
+          type: integer
+        dueToday:
+          type: integer
+        percentComplete:
+          type: number
+      required:
+        - totalTracked
+        - totalMemorized
+        - totalMemorizing
+        - totalNeedsReview
+        - totalNotStarted
+        - dueToday
+        - percentComplete
+
+    WeakAyah:
+      type: object
+      properties:
+        id:
+          type: integer
+        surahNumber:
+          type: integer
+        surahName:
+          type: string
+        ayahNumber:
+          type: integer
+        needsReviewCount:
+          type: integer
+        status:
+          $ref: "#/components/schemas/AyahStatus"
+      required:
+        - id
+        - surahNumber
+        - surahName
+        - ayahNumber
+        - needsReviewCount
+        - status
+
+    StreakData:
+      type: object
+      properties:
+        currentStreak:
+          type: integer
+        longestStreak:
+          type: integer
+        lastReviewDate:
+          type: string
+          format: date
+          nullable: true
+        reviewedToday:
+          type: boolean
+      required:
+        - currentStreak
+        - longestStreak
+        - reviewedToday
