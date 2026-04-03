@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGetDueReviews, getGetDueReviewsQueryKey, useRecordReview } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,14 +16,11 @@ export default function Review() {
   const recordReview = useRecordReview();
   
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [isCompleted, setIsCompleted] = useState(false);
   const [sessionStats, setSessionStats] = useState({ good: 0, hard: 0, forgot: 0 });
 
-  useEffect(() => {
-    if (dueReviews && currentIndex >= dueReviews.length && dueReviews.length > 0) {
-      setIsCompleted(true);
-    }
-  }, [currentIndex, dueReviews]);
+  // Derive completion synchronously so there is never a render where
+  // currentAyah is undefined while the completion screen hasn't shown yet.
+  const isCompleted = dueReviews != null && dueReviews.length > 0 && currentIndex >= dueReviews.length;
 
   if (isLoading) {
     return (
